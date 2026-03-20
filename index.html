@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Tank Battle - Fixed ID System</title>
+    <style>
+        * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+        body { font-family: sans-serif; background: #1a1a1a; margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; position: fixed; color: white; }
+        
+        /* 装備スロット */
+        #item-header { display: flex; justify-content: center; gap: 8px; padding: 8px; background: #222; border-bottom: 2px solid #444; z-index: 1000; }
+        .slot { width: 85px; height: 50px; background: #333; border: 2px dashed #666; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #888; font-size: 11px; cursor: pointer; text-align: center; font-weight: bold; }
+        .slot.active { border: 2px solid #f1c40f; background: #2c3e50; color: #fff; }
+
+        /* ID表示バー（追加） */
+        #id-display-bar { background: #444; text-align: center; font-size: 14px; padding: 4px; font-weight: bold; color: #2ecc71; border-bottom: 1px solid #555; }
+
+        /* メイン */
+        #game-container { flex: 1; display: flex; flex-direction: column; position: relative; }
+        #canvas-area { flex: 1; display: flex; justify-content: center; align-items: center; background: #000; position: relative; }
+        canvas { max-width: 100%; max-height: 100%; aspect-ratio: 1/1; background: #fff; image-rendering: pixelated; }
+
+        /* メニュー */
+        #menu-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .menu-card { background: #333; padding: 20px; border-radius: 15px; width: 280px; text-align: center; border: 2px solid #555; }
+        input { width: 100%; padding: 10px; margin: 8px 0; border-radius: 5px; border: none; font-size: 16px; text-align: center; }
+        button { width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: bold; margin-top: 5px; cursor: pointer; }
+        .btn-create { background: #3498db; color: white; }
+        .btn-join { background: #2ecc71; color: white; }
+
+        /* 操作パネル */
+        #controls-area { height: 180px; background: #2c3e50; display: flex; border-top: 3px solid #1a252f; }
+        #joy-zone { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        #joy-base { width: 100px; height: 100px; background: rgba(255,255,255,0.1); border: 3px solid rgba(255,255,255,0.2); border-radius: 50%; position: relative; }
+        #joy-stick { width: 40px; height: 40px; background: #eee; border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .move-label { font-size: 12px; color: #bdc3c7; margin-bottom: 5px; font-weight: bold; }
+
+        #fire-zone { width: 120px; display: flex; justify-content: center; align-items: center; }
+        #btn-fire { width: 90px; height: 90px; background: #e74c3c; color: white; border-radius: 50%; border: none; font-size: 24px; font-weight: bold; box-shadow: 0 6px 0 #c0392b; }
+        #btn-fire:active { transform: translateY(4px); box-shadow: none; }
+
+        #item-modal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 3000; display: flex; flex-wrap: wrap; gap: 10px; padding: 20px; overflow-y: auto; justify-content: center; }
+        .item-card { width: 45%; background: #eee; color: #111; border-radius: 8px; padding: 10px; text-align: center; font-size: 12px; border: 3px solid #999; }
+        .item-card.selected { border-color: #e74c3c; background: #ffdada; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="item-header">
+    <div class="slot" id="slot-0" onclick="openItemSelect(0)">枠1<br>未装備</div>
+    <div class="slot" id="slot-1" onclick="openItemSelect(1)">枠2<br>未装備</div>
+    <div class="slot" id="slot-2" onclick="openItemSelect(2)">枠3<br>未装備</div>
+</div>
+
+<div id="id-display-bar">部屋ID: ---- (待機中)</div>
+
+<div id="item-modal" class="hidden"></div>
+
+<div id="game-container">
+    <div id="canvas-area">
+        <canvas id="gameCanvas" width="600" height="600"></canvas>
+        
+        <div id="menu-overlay">
+            <div class="menu-card">
+                <h2 style="margin:0 0 10px 0">TANK BATTLE</h2>
+                <input type="text" id="name-input" placeholder="なまえ" maxlength="8">
+                <button class="btn-create" onclick="startBattle('create')">新しい部屋を作る</button>
+                <div style="margin:15px 0; border-top:1px solid #555; padding-top:15px;">
+                    <input type="number" id="room-input" placeholder="部屋IDを入力">
+                    <button class="btn-join" onclick="startBattle('join')">この部屋に参加</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="controls-area">
+        <div id="joy-zone">
+            <div class="move-label">MOVEスティック</div>
+            <div id="joy-base"><div id="joy-stick"></div></div>
+        </div>
+        <div id="fire-zone">
+            <button id="btn-fire">FIRE</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, update, onValue, onDisconnect, runTransaction, push, onChildAdded } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAyJdlhuWgHjA7X-VAUJoanOBQhgG7p2x4",
+        authDomain: "yoshi-8ef35.firebaseapp.com",
+        databaseURL: "https://yoshi-8ef35-default-rtdb.firebaseio.com",
+        projectId: "yoshi-8ef35",
+        storageBucket: "yoshi-8ef35.firebasestorage.app",
+        messagingSenderId: "150977857583",
+        appId: "1:150977857583:web:2a1628999743e8099e9eda"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const ITEM_DB = [
+        { id: 'bomb', name: '爆弾', desc: '周囲3マス爆発' },
+        { id: 'armor', name: '防弾', desc: '最大HP+1' },
+        { id: 'thorn', name: '棘服', desc: '同マス敵にダメージ' },
+        { id: 'bandage', name: '包帯', desc: '20秒毎に回復' },
+        { id: 'critical', name: '会心', desc: '25%で2倍ダメ' },
+        { id: 'power', name: '強弾', desc: '威力1.25倍' },
+        { id: 'shield', name: 'シールド', desc: '30秒毎にガード' },
+        { id: 'curse', name: '呪い', desc: '60秒毎に全体攻撃' },
+        { id: 'missile', name: 'ミサイル', desc: '20秒毎 4x4爆撃' },
+        { id: 'net', name: '網', desc: '15秒毎 透過壁生成' }
+    ];
+
+    let equipped = [null, null, null];
+    let activeSlot = 0;
+
+    window.openItemSelect = (i) => {
+        if(equipped[i]) { equipped[i]=null; renderSlots(); return; }
+        activeSlot = i;
+        document.getElementById('item-modal').classList.remove('hidden');
+        document.getElementById('item-modal').innerHTML = ITEM_DB.map(it => `
+            <div class="item-card ${equipped.includes(it.id)?'selected':''}" onclick="chooseItem('${it.id}')">
+                <b>${it.name}</b><br><small>${it.desc}</small>
+            </div>
+        `).join('') + `<button onclick="document.getElementById('item-modal').classList.add('hidden')" style="width:100%; margin-top:10px;">とじる</button>`;
+    };
+
+    window.chooseItem = (id) => {
+        if(equipped.includes(id)) return;
+        equipped[activeSlot] = id;
+        document.getElementById('item-modal').classList.add('hidden');
+        renderSlots();
+    };
+
+    function renderSlots() {
+        equipped.forEach((id, i) => {
+            const el = document.getElementById(`slot-${i}`);
+            if(id) { el.innerHTML = ITEM_DB.find(x=>x.id===id).name; el.classList.add('active'); }
+            else { el.innerHTML = `枠${i+1}<br>未装備`; el.classList.remove('active'); }
+        });
+    }
+
+    // ゲーム本体
+    const GRID = 20, CELL = 30;
+    let roomId = "", myPNum = 0, myPRef = null;
+    let players = {}, map = [], bullets = [], effects = [];
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    window.startBattle = async (mode) => {
+        const name = document.getElementById("name-input").value || "ゲスト";
+        roomId = (mode === 'create') ? Math.floor(1000 + Math.random()*9000).toString() : document.getElementById("room-input").value;
+        if(!roomId) return alert("部屋IDが必要です");
+
+        myPNum = Math.floor(Math.random()*100000);
+        myPRef = ref(db, `rooms/${roomId}/players/p${myPNum}`);
+        
+        const hp = equipped.includes('armor') ? 6 : 5;
+        await set(myPRef, { name, x:5, y:5, hp, maxHP:hp, dir:"UP", pNum:myPNum, items: equipped, shield: equipped.includes('shield') });
+        onDisconnect(myPRef).remove();
+
+        if(mode === 'create') {
+            const m = Array.from({length:GRID}, (_,y)=>Array.from({length:GRID}, (_,x)=>(x===0||x===GRID-1||y===0||y===GRID-1||Math.random()<0.1)?1:0));
+            update(ref(db, `rooms/${roomId}`), { map: JSON.stringify(m) });
+        }
+
+        // 画面更新
+        document.getElementById("id-display-bar").innerText = `部屋ID: ${roomId} (友達に教えてね！)`;
+        document.getElementById("menu-overlay").classList.add("hidden");
+
+        onValue(ref(db, `rooms/${roomId}/players`), s => players = s.val() || {});
+        onValue(ref(db, `rooms/${roomId}/map`), s => map = JSON.parse(s.val() || "[]"));
+        onChildAdded(ref(db, `rooms/${roomId}/effects`), s => {
+            effects.push({...s.val(), t: Date.now()});
+            setTimeout(() => effects.shift(), 2000);
+        });
+        onChildAdded(ref(db, `rooms/${roomId}/bullets`), s => {
+            bullets.push({...s.val(), t: Date.now()});
+            setTimeout(() => bullets.shift(), 150);
+        });
+
+        startPassiveItems();
+        requestAnimationFrame(gameLoop);
+    };
+
+    function startPassiveItems() {
+        if(equipped.includes('bandage')) setInterval(() => {
+            runTransaction(myPRef, p => { if(p && p.hp < p.maxHP) p.hp += 0.5; return p; });
+        }, 20000);
+        if(equipped.includes('shield')) setInterval(() => update(myPRef, { shield: true }), 30000);
+        if(equipped.includes('curse')) setInterval(() => {
+            Object.keys(players).forEach(id => { if(id !== `p${myPNum}`) runTransaction(ref(db, `rooms/${roomId}/players/${id}/hp`), h => (h||0)-1); });
+        }, 60000);
+    }
+
+    // ジョイスティック
+    const joyBase = document.getElementById("joy-base");
+    const joyStick = document.getElementById("joy-stick");
+    let moveDir = null, moveInt = null;
+
+    joyBase.addEventListener("pointerdown", e => { joyBase.setPointerCapture(e.pointerId); handleJoy(e); });
+    joyBase.addEventListener("pointermove", e => { if(joyBase.hasPointerCapture(e.pointerId)) handleJoy(e); });
+    joyBase.addEventListener("pointerup", () => { moveDir = null; clearInterval(moveInt); joyStick.style.transform = `translate(-50%, -50%)`; });
+
+    function handleJoy(e) {
+        const r = joyBase.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+        const dist = Math.min(Math.hypot(dx, dy), 40);
+        const angle = Math.atan2(dy, dx);
+        joyStick.style.transform = `translate(calc(-50% + ${Math.cos(angle)*dist}px), calc(-50% + ${Math.sin(angle)*dist}px))`;
+        if(dist > 20) {
+            const deg = angle*180/Math.PI;
+            const d = deg>-45&&deg<=45?"RIGHT":deg>45&&deg<=135?"DOWN":deg>135||deg<=-135?"LEFT":"UP";
+            if(d !== moveDir) { moveDir = d; clearInterval(moveInt); move(); moveInt = setInterval(move, 150); }
+        } else { moveDir = null; clearInterval(moveInt); }
+    }
+
+    function move() {
+        const me = players[`p${myPNum}`];
+        if(!me || me.hp <= 0 || !moveDir) return;
+        if(me.dir !== moveDir) { update(myPRef, {dir: moveDir}); return; }
+        const D = {UP:{x:0,y:-1},DOWN:{x:0,y:1},LEFT:{x:-1,y:0},RIGHT:{x:1,y:0}}[moveDir];
+        const nx = me.x+D.x, ny = me.y+D.y;
+        if(nx>=0 && nx<GRID && ny>=0 && ny<GRID && (map[ny][nx]===0 || (map[ny][nx]===2 && me.items.includes('net')))) {
+            update(myPRef, {x:nx, y:ny});
+        }
+    }
+
+    document.getElementById("btn-fire").onpointerdown = (e) => {
+        e.preventDefault();
+        const me = players[`p${myPNum}`];
+        if(!me || me.hp <= 0) return;
+        const D = {UP:{x:0,y:-1},DOWN:{x:0,y:1},LEFT:{x:-1,y:0},RIGHT:{x:1,y:0}}[me.dir];
+        let bx = me.x, by = me.y, hit = null;
+        for(let i=0; i<GRID; i++){
+            bx += D.x; by += D.y;
+            if(bx<0||bx>=GRID||by<0||by>=GRID||map[by][bx]===1) break;
+            if(map[by][bx]===2 && !me.items.includes('net')) break;
+            Object.values(players).forEach(p => { if(p.hp>0 && p.x===bx && p.y===by) hit = p; });
+            if(hit) break;
+        }
+        push(ref(db, `rooms/${roomId}/bullets`), { sx:me.x, sy:me.y, ex:bx, ey:by });
+        if(hit) {
+            let dmg = 1;
+            if(me.items.includes('power')) dmg *= 1.25;
+            if(me.items.includes('critical') && Math.random()<0.25) dmg *= 2;
+            runTransaction(ref(db, `rooms/${roomId}/players/p${hit.pNum}/hp`), h => h - dmg);
+        }
+    };
+
+    function gameLoop() {
+        ctx.clearRect(0,0,600,600);
+        if(!map.length) return requestAnimationFrame(gameLoop);
+        map.forEach((r,y)=>r.forEach((v,x)=>{
+            if(v===1) { ctx.fillStyle="#444"; ctx.fillRect(x*CELL,y*CELL,CELL,CELL); }
+            if(v===2) { ctx.fillStyle="rgba(52,152,219,0.3)"; ctx.fillRect(x*CELL,y*CELL,CELL,CELL); }
+        }));
+        bullets.forEach(b => { ctx.strokeStyle="#f1c40f"; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(b.sx*CELL+15,b.sy*CELL+15); ctx.lineTo(b.ex*CELL+15,b.ey*CELL+15); ctx.stroke(); });
+        Object.values(players).forEach(p => {
+            if(p.hp<=0) return;
+            ctx.save(); ctx.translate(p.x*CELL+15, p.y*CELL+15);
+            ctx.rotate({UP:0,DOWN:Math.PI,LEFT:-Math.PI/2,RIGHT:Math.PI/2}[p.dir]);
+            ctx.fillStyle = p.pNum===myPNum?"#3498db":"#e74c3c";
+            ctx.fillRect(-12,-12,24,24); ctx.fillStyle="#fff"; ctx.fillRect(-2,-12,4,10);
+            ctx.restore();
+            ctx.fillStyle="#000"; ctx.fillText(`${p.name}:${p.hp}`, p.x*CELL, p.y*CELL-5);
+        });
+        requestAnimationFrame(gameLoop);
+    }
+</script>
+</body>
+</html>
